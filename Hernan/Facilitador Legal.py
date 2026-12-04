@@ -18,8 +18,12 @@ import pdfplumber
 NO_ENCONTRADO = "No encontrado"
 ARCHIVO_SALIDA = "escritura_extraccion.txt"
 
-# Cualquier tipo de guion usado como relleno en las escrituras
-G = r"\-–—"
+# Guiones usados como relleno en las escrituras
+DASH = r"[-–—]"
+# Fin de un dato: una racha de 2 o más guiones (no se incluye en el dato).
+# Se usan 2 o más para no cortar nombres que llevan un guion propio
+# (por ejemplo "AUTOS -MOTOS").
+FIN = r"(?=\s*" + DASH + r"{2,})"
 
 
 # ======================================================================
@@ -44,13 +48,21 @@ def normalizar_comillas(texto):
     return re.sub(r"[“”„‟«»¨´`‘’'\"]", '"', texto)
 
 
-def buscar(patron, texto):
+def buscar(patron, texto, flags=re.IGNORECASE):
     """Busca el patrón y devuelve el grupo 1 limpio, o 'No encontrado'."""
-    m = re.search(patron, texto, re.IGNORECASE)
+    m = re.search(patron, texto, flags)
     if not m:
         return NO_ENCONTRADO
     valor = limpiar(m.group(1))
     return valor if valor else NO_ENCONTRADO
+
+
+def primero_encontrado(*valores):
+    """Devuelve el primer valor que no sea 'No encontrado'."""
+    for v in valores:
+        if v != NO_ENCONTRADO:
+            return v
+    return NO_ENCONTRADO
 
 
 # ======================================================================
@@ -58,9 +70,9 @@ def buscar(patron, texto):
 # ======================================================================
 def extraer_nombre(texto):
     # Inicio: después de "ESCRITURA PÚBLICA DE CONSTITUCIÓN DE"
-    # Fin: primer guion (no se incluye)
+    # Fin: racha de guiones (no se incluye)
     valor = buscar(
-        r"ESCRITURA\s+P[ÚU]BLICA\s+DE\s+CONSTITUCI[ÓO]N\s+DE\s+([^" + G + r"]+)",
+        r"ESCRITURA\s+P[ÚU]BLICA\s+DE\s+CONSTITUCI[ÓO]N\s+DE\s+(.+?)" + FIN,
         texto,
     )
     if valor == NO_ENCONTRADO:
@@ -72,61 +84,110 @@ def extraer_nombre(texto):
 
 def extraer_numero(texto):
     # Inicio: después de "NÚMERO:" (saltando guiones)
-    # Fin: primer punto o guion (no se incluye)
+    # Fin: primer punto o guion (no se incluye). Puede venir en letras o cifras.
     return buscar(
-        r"N[ÚU]MERO\s*:\s*[" + G + r"\s]*([^." + G + r"]+)",
+        r"N[ÚU]MERO\s*:\s*[-–—\s]*([^.\-–—]+)",
         texto,
     )
 
 
 def extraer_fecha(texto):
-    # Inicio: después de "a los" en la línea "En <ciudad>, a los ..."
-    # Fin: primer punto o guion (no se incluye)
+    # Inicio: después de "a los" en la frase "En <lugar>, a los ..."
+    # (el lugar puede tener comas: "En el municipio X, provincia Y, a los ...")
+    # Fin: primer punto o racha de guiones (no se incluye)
     return buscar(
-        r"\bEn\s+[^,]{1,60},\s*a\s+los\s+(.+?)\s*[." + G + r"]",
+        r"\bEn\s+[^.]{1,200}?,\s*a\s+los\s+(.+?)(?=\s*(?:\.|" + DASH + r"{2,}))",
         texto,
     )
 
 
 def extraer_notario(texto):
-    # Inicio: después de "ANTE MI:" (saltando guiones)
-    # Fin: primer guion (no se incluye); el punto final sí queda
-    return buscar(
-        r"ANTE\s+M[IÍ]\s*:\s*[" + G + r"\s]*([^" + G + r"]+)",
+    # Inicio: después de "ANTE MI:" (saltando guiones).
+    # Si no existe "ANTE MI:", empieza en la primera palabra LICENCIADO/LICENCIADA
+    # escrita en mayúsculas.
+    # Fin: racha de guiones (no se incluye); el punto final sí queda.
+    con_ante = buscar(
+        r"ANTE\s+M[IÍ]\s*:\s*[-–—\s]*(.+?)" + FIN,
         texto,
     )
+    sin_ante = buscar(
+        r"(LICENCIAD[AO]\s.+?)" + FIN,
+        texto,
+        flags=0,
+    )
+    return primero_encontrado(con_ante, sin_ante)
 
 
 def extraer_representante(texto):
-    # Inicio: después de "DECISIÓN NÚMERO 1: Designar a"
-    # Fin: primer guion (no se incluye); el punto final sí queda
+    # Inicio: después de "DECISIÓN/ACUERDO NÚMERO 1: Designar [como Administrador/a] a"
+    # Fin: racha de guiones (no se incluye); el punto final sí queda
     return buscar(
-        r"DECISI[ÓO]N\s+N[ÚU]MERO\s+1\s*:\s*Designar\s+a\s+([^" + G + r"]+)",
+        r"(?:DECISI[ÓO]N|ACUERDO)\s+N[ÚU]MERO\s+1\s*:\s*Designar\s+"
+        r"(?:como\s+\S+\s+)?a\s+(.+?)" + FIN,
         texto,
     )
 
 
 def extraer_domicilio(texto):
-    # Inicio: en "El domicilio Social se establece" (se incluye)
-    # Fin: primer guion (no se incluye); el punto final sí queda
-    return buscar(
-        r"(El\s+domicilio\s+Social\s+se\s+establece[^" + G + r"]*)",
+    # Opción 1: la frase "El domicilio Social se establece ..." de los estatutos
+    #           (se incluye la frase). Fin: racha de guiones.
+    # Opción 2 (si la escritura no trae esa frase): la frase
+    #           "La sociedad ... domicilio en ..." de la cláusula TERCERA,
+    #           hasta el primer punto.
+    estatutos = buscar(
+        r"(El\s+domicilio\s+Social\s+se\s+establece\s.+?)" + FIN,
         texto,
     )
+    clausula = buscar(
+        r"(La\s+sociedad\s+[^.:;]{0,60}?domicilio\s+en\s+[^.;]+\.)",
+        texto,
+    )
+    return primero_encontrado(estatutos, clausula)
 
 
 def extraer_objeto(texto):
-    # Inicio: después de "TERCERA:" (la palabra no se incluye)
-    # Fin: primer guion (no se incluye); el punto final sí queda
-    return buscar(
-        r"TERCERA\s*:\s*([^" + G + r"]+)",
-        texto,
+    # Inicio: dentro de la cláusula "TERCERA:", en "La sociedad tiene por objeto"
+    #         (o "tiene como objeto"). Se incluye esa frase.
+    # Fin: justo antes de "tendrá una duración" o "tendrá domicilio"
+    #      (porque el objeto puede ir cortado por rayas de guiones).
+    #      Si no existen, termina en la primera racha de guiones.
+    m = re.search(r"TERCERA\s*:", texto, re.IGNORECASE)
+    if not m:
+        return NO_ENCONTRADO
+    resto = texto[m.end():]
+
+    ini = re.search(
+        r"(?:La\s+sociedad\s+)?tiene\s+(?:por|como)\s+objeto",
+        resto,
+        re.IGNORECASE,
     )
+    if not ini:
+        return NO_ENCONTRADO
+    resto = resto[ini.start():]
+
+    fin = re.search(
+        r"(?:\by\s+)?\btendr[áa]\s+(?:su\s+)?(?:una\s+duraci[óo]n|domicilio)",
+        resto,
+        re.IGNORECASE,
+    )
+    if not fin:
+        fin = re.search(DASH + r"{2,}", resto)
+    if not fin:
+        return NO_ENCONTRADO
+    resto = resto[:fin.start()]
+
+    resto = re.sub(DASH + r"{2,}", " ", resto)   # quita rayas de relleno
+    resto = limpiar(resto).rstrip(" -–—")
+    return resto if resto else NO_ENCONTRADO
 
 
 def extraer_escritura(ruta_pdf):
     """Lee el PDF y devuelve un diccionario con los datos de la Fase 1."""
-    texto = limpiar(leer_pdf(ruta_pdf))
+    return extraer_desde_texto(leer_pdf(ruta_pdf))
+
+
+def extraer_desde_texto(texto_crudo):
+    texto = limpiar(texto_crudo)
     if not texto:
         raise ValueError(
             "No se pudo leer texto del PDF. Puede ser un PDF escaneado "
