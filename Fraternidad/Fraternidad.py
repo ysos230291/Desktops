@@ -73,7 +73,7 @@ def calcular_edad_desde_ci(ci):
             anio = 1800 + aa
         elif siglo <= 5:
             anio = 1900 + aa
-        else:  # 6, 7, 8
+        else:
             anio = 2000 + aa
         nacimiento = date(anio, mm, dd)
         hoy = datetime.now().date()
@@ -1011,53 +1011,45 @@ class VentanaDetalle(CTkToplevel):
             try:
                 conn = get_connection()
                 cursor = conn.cursor()
+                cursor.execute("""SELECT ID, CI, Nombre, Membresia, Ministerio, Bautizado
+                                  FROM personas ORDER BY ID ASC""")
+                todas = cursor.fetchall()
+                cursor.close()
+                conn.close()
 
-                if filtro == "total":
-                    cursor.execute("""SELECT ID, CI, Nombre, Membresia, Ministerio, Bautizado
-                                      FROM personas ORDER BY ID ASC""")
-                    filas = cursor.fetchall()
-                elif filtro == "miembros":
-                    cursor.execute("""SELECT ID, CI, Nombre, Membresia, Ministerio, Bautizado
-                                      FROM personas WHERE Membresia = 'Miembro' ORDER BY ID ASC""")
-                    filas = cursor.fetchall()
-                elif filtro == "amigos":
-                    cursor.execute("""SELECT ID, CI, Nombre, Membresia, Ministerio, Bautizado
-                                      FROM personas WHERE Membresia = 'Amigo' ORDER BY ID ASC""")
-                    filas = cursor.fetchall()
-                elif filtro == "bautizados":
-                    cursor.execute("""SELECT ID, CI, Nombre, Membresia, Ministerio, Bautizado
-                                      FROM personas WHERE Bautizado = 'Si' ORDER BY ID ASC""")
-                    filas = cursor.fetchall()
-                elif filtro in ("varones", "hembras"):
-                    cursor.execute("""SELECT ID, CI, Nombre, Membresia, Ministerio, Bautizado
-                                      FROM personas ORDER BY ID ASC""")
-                    todas = cursor.fetchall()
-                    filas = []
-                    for f in todas:
+                filas = []
+                for f in todas:
+                    edad = calcular_edad_desde_ci(f[1])
+                    es_mayor = (edad is not None and edad >= 18)
+
+                    if filtro == "salen":
+                        if es_mayor:
+                            filas.append(f)
+                        continue
+
+                    # El resto de filtros excluye a los 18+
+                    if es_mayor:
+                        continue
+
+                    if filtro == "total":
+                        filas.append(f)
+                    elif filtro == "miembros" and f[3] == "Miembro":
+                        filas.append(f)
+                    elif filtro == "amigos" and f[3] == "Amigo":
+                        filas.append(f)
+                    elif filtro == "bautizados" and f[5] == "Si":
+                        filas.append(f)
+                    elif filtro in ("varones", "hembras"):
                         ci = str(f[1]).strip()
                         if len(ci) >= 10 and ci[9].isdigit():
                             if filtro == "varones" and int(ci[9]) % 2 == 0:
                                 filas.append(f)
                             elif filtro == "hembras" and int(ci[9]) % 2 != 0:
                                 filas.append(f)
-                elif filtro == "salen":
-                    cursor.execute("""SELECT ID, CI, Nombre, Membresia, Ministerio, Bautizado
-                                      FROM personas ORDER BY ID ASC""")
-                    todas = cursor.fetchall()
-                    filas = []
-                    for f in todas:
-                        edad = calcular_edad_desde_ci(f[1])
-                        if edad is not None and edad >= 18:
-                            filas.append(f)
-                else:
-                    filas = []
 
                 for f in filas:
                     self.tabla.insert("", "end", text=str(f[0]),
                                       values=(f[1], f[2], f[3], f[4], f[5]))
-
-                cursor.close()
-                conn.close()
             except Exception as err:
                 messagebox.showerror("Error", f"No se pudieron cargar los datos:\n{err}")
 
@@ -1144,30 +1136,25 @@ class Estadisticas(CTkToplevel):
         self.configure(fg_color="#1e1e1e")
 
         def obtener_todos_los_datos():
-            """Devuelve totales SIN contar a los que tienen 18+ (salen)."""
             membresia, bautismo = [], []
             masculino = femenino = 0
             total = miembros = amigos = bautizados = salen = 0
             try:
                 conn = get_connection()
                 cursor = conn.cursor()
-
-                # Traer todas las personas
                 cursor.execute("SELECT CI, Membresia, Bautizado FROM personas")
                 todas = cursor.fetchall()
                 cursor.close()
                 conn.close()
 
-                # Separar por edad
                 membresia_dict = {}
                 bautismo_dict = {}
                 for (ci, mem, bau) in todas:
                     edad = calcular_edad_desde_ci(ci)
                     if edad is not None and edad >= 18:
                         salen += 1
-                        continue  # NO se cuenta en nada más
+                        continue
 
-                    # Solo menores de 18
                     total += 1
                     if mem == "Miembro":
                         miembros += 1
@@ -1188,7 +1175,6 @@ class Estadisticas(CTkToplevel):
 
                 membresia = list(membresia_dict.items())
                 bautismo = list(bautismo_dict.items())
-
             except Exception as err:
                 messagebox.showerror("Error", f"No se pudieron obtener los datos:\n{err}")
 
@@ -1217,7 +1203,6 @@ class Estadisticas(CTkToplevel):
         varones = masculino
         hembras = femenino
 
-        # ===== Graficos =====
         ANCHO_GRAFICO = 200
         ALTO_GRAFICO = 200
         X_IZQ = 30
@@ -1268,7 +1253,6 @@ class Estadisticas(CTkToplevel):
         canvas3.draw()
         canvas3.get_tk_widget().place(x=X_ABAJO, y=Y_ABAJO, width=ANCHO_GRAFICO, height=ALTO_GRAFICO)
 
-        # ===== Informacion =====
         self.label_informacion = CTkLabel(self, text="Informacion", font=("Times New Roman", 18, "bold"),
                                           text_color="#dcdcdc", fg_color="#1e1e1e")
         self.label_informacion.place(x=750, y=20, anchor="n")
@@ -1299,7 +1283,6 @@ class Estadisticas(CTkToplevel):
         fila_resumen(Y_FILA + ESPACIO_FILA * 5, "Hembras:", hembras, "hembras", "Hembras")
         fila_resumen(Y_FILA + ESPACIO_FILA * 6, "Salen:", salen, "salen", "Salen")
 
-        # ===== Exportar (NO incluye "Salen") =====
         def exportar_excel():
             try:
                 fecha_hoy = datetime.now().strftime("%Y-%m-%d")
@@ -1329,6 +1312,7 @@ class Estadisticas(CTkToplevel):
                 datos_tabla = [
                     ("Total", total), ("Miembros", miembros), ("Amigos", amigos),
                     ("Bautizados", bautizados), ("Varones", varones), ("Hembras", hembras),
+                    ("Salen", salen),
                 ]
                 fila = 5
                 for etiqueta, valor in datos_tabla:
