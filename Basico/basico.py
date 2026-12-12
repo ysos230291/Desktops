@@ -98,20 +98,20 @@ def estilos_tablas():
 # **************** Creando Usuario, Base de Datos y Tablas de Admin necesarias **********
 # ***************************************************************************************
 
-ususario_gym_98mph_is_created = False
+ususario_basico_is_created = False
 base_data_is_created = False
 table_usuarios_is_created = False
-usuario_gym_98mph_is_created = False
+usuario_basico_is_created = False
 table_licencias_is_created = False
 
 # ********************** creando usuario admin ******************************
 
 try:
-    sql = """CREATE USER 'gym_98mph'@'localhost' IDENTIFIED BY '123456';"""
+    sql = """CREATE USER 'basico'@'localhost' IDENTIFIED BY '123456';"""
     cursor.execute(sql)
     conn.commit()
 except:
-    ususario_gym_98mph_is_created = True
+    ususario_basico_is_created = True
 
 sql = """GRANT ALL PRIVILEGES ON *.* TO 'root'@'localhost' REQUIRE NONE WITH GRANT OPTION MAX_QUERIES_PER_HOUR 0 MAX_CONNECTIONS_PER_HOUR 0 MAX_UPDATES_PER_HOUR 0 MAX_USER_CONNECTIONS 0; """
 cursor.execute(sql)
@@ -126,9 +126,9 @@ conn = mysql.connector.connect(
     )
 cursor = conn.cursor()
 
-# ******* creando la base de datos gym_98mph ***********
+# ******* creando la base de datos basico ***********
 try:
-    sql = """CREATE DATABASE gym_98mph CHARACTER SET = utf8mb4 COLLATE utf8mb4_spanish_ci;"""
+    sql = """CREATE DATABASE basico CHARACTER SET = utf8mb4 COLLATE utf8mb4_spanish_ci;"""
     cursor.execute(sql)
     conn.commit()
     base_data_is_created = True
@@ -139,7 +139,7 @@ conn = mysql.connector.connect(
     host = "localhost",
     user = "root",
     password = "",
-    database = "gym_98mph"
+    database = "basico"
     )
 cursor = conn.cursor()
 
@@ -157,7 +157,7 @@ conn = mysql.connector.connect(
     host = "localhost",
     user = "root",
     password = "",
-    database = "gym_98mph"
+    database = "basico"
     )
 cursor = conn.cursor()
 
@@ -169,18 +169,18 @@ for usser in cursor:
     usuario_inicial.append(usser)
 
 for index in range(len(usuario_inicial)):
-    if usuario_inicial[index][0] == "gym_98mph":
-        usuario_gym_98mph_is_created = True
+    if usuario_inicial[index][0] == "basico":
+        usuario_basico_is_created = True
 
-if usuario_gym_98mph_is_created == False:
+if usuario_basico_is_created == False:
     try:
-        sql = """INSERT INTO usuarios (Usuario,Password) VALUES ("gym_98mph","123456")"""
+        sql = """INSERT INTO usuarios (Usuario,Password) VALUES ("basico","123456")"""
         cursor.execute(sql)
         conn.commit()
         
-        usuario_gym_98mph_is_created = True
+        usuario_basico_is_created = True
     except:
-        usuario_gym_98mph_is_created = True
+        usuario_basico_is_created = True
 
 
 # ************** creando tabla licencias ***************
@@ -189,12 +189,12 @@ conn = mysql.connector.connect(
     host = "localhost",
     user = "root",
     password = "",
-    database = "gym_98mph"
+    database = "basico"
     )
 cursor = conn.cursor()
 
 try:
-    sql = """CREATE TABLE `gym_98mph`.`licencias` (`codigo_lic` VARCHAR(50) NOT NULL , `pass_economia` VARCHAR(50) NOT NULL ) ENGINE = InnoDB;"""
+    sql = """CREATE TABLE `basico`.`licencias` (`codigo_lic` VARCHAR(50) NOT NULL , `pass_economia` VARCHAR(50) NOT NULL ) ENGINE = InnoDB;"""
     cursor.execute(sql)
     conn.commit()
 except:
@@ -218,11 +218,11 @@ class Autenticacion(CTk):
         self.geometry(f"+{posx}+{posy}")
         self.geometry("400x200")
         self.resizable(False,False)            
-        self.iconbitmap("D:/gym_98MPH/fotos_gym/gym_fondos/logo1.ico")   
+        self.iconbitmap("D:/basico/fotos_gym/gym_fondos/logo1.ico")   
 
         ############ agregar el fondo de pantalla #########
       
-        self.imagen = CTkImage (light_image = Image.open("D:/gym_98MPH/fotos_gym/gym_fondos/1.jpg"), size = (400,200))  
+        self.imagen = CTkImage (light_image = Image.open("D:/basico/fotos_gym/gym_fondos/1.jpg"), size = (400,200))  
 
         self.label_image = CTkLabel(self, image = self.imagen, text = "")  
         self.label_image.place(x = 0, y = 0)      
@@ -260,7 +260,7 @@ class Autenticacion(CTk):
             host = "localhost",
             user = "root",
             password = "",
-            database = "gym_98mph"
+            database = "basico"
             )
             cursor = conn.cursor()
 
@@ -367,7 +367,7 @@ class NuevaLicencia(CTkToplevel):
         posx = round(wtotal/2-wventana/2)
         posy = round(htotal/2-hventana/2)
         self.geometry(f"+{posx}+{posy}")
-        self.after(250, lambda: self.iconbitmap('D:/gym_98MPH/fotos_gym/gym_fondos/logo1.ico'))
+        self.after(250, lambda: self.iconbitmap('D:/basico/fotos_gym/gym_fondos/logo1.ico'))
         self.resizable(False,False)
         self.lift()
         self.attributes('-topmost', True)
@@ -375,7 +375,7 @@ class NuevaLicencia(CTkToplevel):
 
         ############ agregar el fondo de pantalla #########
       
-        self.imagen = CTkImage (light_image = Image.open("D:/gym_98MPH/fotos_gym/gym_fondos/7.jpg"), size = (300,200))  
+        self.imagen = CTkImage (light_image = Image.open("D:/basico/fotos_gym/gym_fondos/7.jpg"), size = (300,200))  
 
         self.label_image = CTkLabel(self, image = self.imagen, text = "")  
         self.label_image.place(x = 0, y = 0)      
@@ -450,7 +450,7 @@ class NuevaLicencia(CTkToplevel):
                         host = "localhost",
                         user = "root",
                         password = "",
-                        database = "gym_98mph"
+                        database = "basico"
                         )
                     cursor = conn.cursor()
 
@@ -521,7 +521,7 @@ class Lobby(CTkToplevel):
         posx = round(wtotal/2-wventana/2)
         posy = round(htotal/2-hventana/2)
         self.geometry(f"+{posx}+{posy}")
-        self.after(250, lambda: self.iconbitmap('D:/gym_98MPH/fotos_gym/gym_fondos/logo1.ico'))
+        self.after(250, lambda: self.iconbitmap('D:/basico/fotos_gym/gym_fondos/logo1.ico'))
         self.resizable(False,False)  
         self.lift()
         self.attributes('-topmost', True)
@@ -529,7 +529,7 @@ class Lobby(CTkToplevel):
 
         ############ agregar el fondo de pantalla #########
       
-        self.imagen = CTkImage (light_image = Image.open("D:/gym_98MPH/fotos_gym/gym_fondos/lobby.jpg"), size = (1300,700))  
+        self.imagen = CTkImage (light_image = Image.open("D:/basico/fotos_gym/gym_fondos/lobby.jpg"), size = (1300,700))  
 
         self.label_image = CTkLabel(self, image = self.imagen, text = "")  
         self.label_image.place(x = 0, y = 0)      
@@ -537,8 +537,8 @@ class Lobby(CTkToplevel):
         #######################################################         
         
         firma = "Vence (" + str(fecha_vencimiento) + ")"
-        self.label_gym_98mph = CTkLabel(self, text = firma, font=("Times New Roman",16))
-        self.label_gym_98mph.place(x = 1150, y = 650)
+        self.label_basico = CTkLabel(self, text = firma, font=("Times New Roman",16))
+        self.label_basico.place(x = 1150, y = 650)
 
         def cerrar_programa(): 
             self.quit()                  
@@ -597,14 +597,14 @@ class UsuarioAgregar(CTkToplevel):
         self.geometry(f"+{posx}+{posy}")
         self.geometry("400x300")
         self.resizable(False,False)        
-        self.after(250, lambda: self.iconbitmap('D:/gym_98MPH/fotos_gym/gym_fondos/logo1.ico'))  
+        self.after(250, lambda: self.iconbitmap('D:/basico/fotos_gym/gym_fondos/logo1.ico'))  
         self.lift()
         self.attributes('-topmost', True)
         self.after(200, lambda: self.attributes('-topmost', False))   
 
         ############ agregar el fondo de pantalla #########
       
-        self.imagen = CTkImage (light_image = Image.open("D:/gym_98MPH/fotos_gym/gym_fondos/fondo_asistencia.jpg"), size = (400,300))  
+        self.imagen = CTkImage (light_image = Image.open("D:/basico/fotos_gym/gym_fondos/fondo_asistencia.jpg"), size = (400,300))  
 
         self.label_image = CTkLabel(self, image = self.imagen, text = "")  
         self.label_image.place(x = 0, y = 0)      
@@ -640,7 +640,7 @@ class UsuarioAgregar(CTkToplevel):
                         host = "localhost",
                         user = "root",
                         password = "",
-                        database = "gym_98mph"
+                        database = "basico"
                         )
                     cursor = conn.cursor()
 
@@ -688,14 +688,14 @@ class EliminarUsuario(CTkToplevel):
         self.geometry(f"+{posx}+{posy}")
         self.geometry("400x300")
         self.resizable(False,False)
-        self.after(250, lambda: self.iconbitmap('D:/gym_98MPH/fotos_gym/gym_fondos/logo1.ico'))  
+        self.after(250, lambda: self.iconbitmap('D:/basico/fotos_gym/gym_fondos/logo1.ico'))  
         self.lift()
         self.attributes('-topmost', True)
         self.after(200, lambda: self.attributes('-topmost', False))   
 
         ############ agregar el fondo de pantalla #########
       
-        self.imagen = CTkImage (light_image = Image.open("D:/gym_98MPH/fotos_gym/gym_fondos/fondo_asistencia.jpg"), size = (400,300))  
+        self.imagen = CTkImage (light_image = Image.open("D:/basico/fotos_gym/gym_fondos/fondo_asistencia.jpg"), size = (400,300))  
 
         self.label_image = CTkLabel(self, image = self.imagen, text = "")  
         self.label_image.place(x = 0, y = 0)      
@@ -711,7 +711,7 @@ class EliminarUsuario(CTkToplevel):
             host = "localhost",
             user = "root",
             password = "",
-            database = "gym_98mph"
+            database = "basico"
             )
         cursor = conn.cursor()
 
@@ -726,7 +726,7 @@ class EliminarUsuario(CTkToplevel):
 
         def codigo_btn_eliminar_usuarios_eliminar():
             try:
-                if texto_nombre_usuario_eliminar.get() == "gym_98mph":
+                if texto_nombre_usuario_eliminar.get() == "basico":
                     error = messagebox.showinfo("Error", "Ese usuario no puede eliminarse")
                 else:
                     for i in autorizacion:
@@ -750,7 +750,7 @@ class EliminarUsuario(CTkToplevel):
                                     host = "localhost",
                                     user = "root",
                                     password = "",
-                                    database = "gym_98mph"
+                                    database = "basico"
                                     )
                                 cursor = conn.cursor()
                                 
