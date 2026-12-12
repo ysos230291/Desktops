@@ -24,7 +24,7 @@ from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 # =============================================================================
 #  RUTAS
 # =============================================================================
-FONDOS = "D:/departamento/fotos_gym/gym_fondos"
+FONDOS = "D:/fraternidad/fotos_gym/gym_fondos"
 ICONO = os.path.join(FONDOS, "logo1.ico")
 FONDO_1 = os.path.join(FONDOS, "1.jpg")
 FONDO_7 = os.path.join(FONDOS, "7.jpg")
@@ -39,7 +39,7 @@ DB_CONFIG = {
     "host": "localhost",
     "user": "root",
     "password": "",
-    "database": "departamento",
+    "database": "fraternidad",
 }
 
 def get_connection(with_db=True):
@@ -160,7 +160,7 @@ try:
     conn = get_connection(with_db=False)
     cursor = conn.cursor()
     try:
-        cursor.execute("CREATE USER 'departamento'@'localhost' IDENTIFIED BY '123456';")
+        cursor.execute("CREATE USER 'fraternidad'@'localhost' IDENTIFIED BY '123456';")
         conn.commit()
     except Exception:
         pass
@@ -180,7 +180,7 @@ try:
     conn = get_connection(with_db=False)
     cursor = conn.cursor()
     try:
-        cursor.execute("CREATE DATABASE departamento CHARACTER SET = utf8mb4 COLLATE utf8mb4_spanish_ci;")
+        cursor.execute("CREATE DATABASE fraternidad CHARACTER SET = utf8mb4 COLLATE utf8mb4_spanish_ci;")
         conn.commit()
     except Exception:
         pass
@@ -205,9 +205,9 @@ except Exception as e:
 try:
     conn = get_connection()
     cursor = conn.cursor()
-    cursor.execute("SELECT Usuario FROM usuarios WHERE Usuario = 'departamento'")
+    cursor.execute("SELECT Usuario FROM usuarios WHERE Usuario = 'fraternidad'")
     if cursor.fetchone() is None:
-        cursor.execute("INSERT INTO usuarios (Usuario, Password) VALUES ('departamento', '123456')")
+        cursor.execute("INSERT INTO usuarios (Usuario, Password) VALUES ('fraternidad', '123456')")
         conn.commit()
     cursor.close()
     conn.close()
@@ -513,8 +513,8 @@ class Lobby(CTkToplevel):
         self.label_image.place(x=0, y=0)
 
         firma = "Vence (" + str(fecha_vencimiento) + ")"
-        self.label_departamento = CTkLabel(self, text=firma, font=("Times New Roman", 16))
-        self.label_departamento.place(x=1150, y=650)
+        self.label_fraternidad = CTkLabel(self, text=firma, font=("Times New Roman", 16))
+        self.label_fraternidad.place(x=1150, y=650)
 
         def cerrar_programa():
             try:
@@ -675,7 +675,7 @@ class EliminarUsuario(CTkToplevel):
 
         def codigo_btn_eliminar_usuarios_eliminar():
             try:
-                if texto_nombre_usuario_eliminar.get() == "departamento":
+                if texto_nombre_usuario_eliminar.get() == "fraternidad":
                     messagebox.showinfo("Error", "Ese usuario no puede eliminarse")
                 else:
                     for i in autorizacion:
