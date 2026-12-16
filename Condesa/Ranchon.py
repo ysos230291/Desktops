@@ -2,7 +2,7 @@ from customtkinter import *
 from tkinter import *
 from tkinter import ttk
 from tkinter import messagebox
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
 import mysql.connector
 import subprocess
 from PIL import Image
@@ -447,6 +447,8 @@ SQL_TABLAS = [
     """CREATE TABLE `ranchon`.`asociados` (`Id` INT NOT NULL, `Fecha` DATE NOT NULL, `Concepto` VARCHAR(100) NOT NULL, `Monto` FLOAT NOT NULL) ENGINE = InnoDB;""",
     # tarifa (una sola columna)
     """CREATE TABLE `ranchon`.`Tarifa` (`Usd` FLOAT NOT NULL) ENGINE = InnoDB;""",
+    # mermas (por insumo)
+    """CREATE TABLE `ranchon`.`mermas` (`Id` INT NOT NULL, `Fecha` DATE NOT NULL, `Codigo_Insumo` INT NOT NULL, `Nombre_Insumo` VARCHAR(100) NOT NULL, `Cantidad` FLOAT NOT NULL, `Unidad_Medida` VARCHAR(50) NOT NULL) ENGINE = InnoDB;""",
 ]
 
 for sql in SQL_TABLAS:
@@ -688,7 +690,7 @@ class Lobby:
         productos_menu = submenu([("Ver y Modificar", ModificarProducto), ("Nuevo Producto", NuevoProducto)])
         gastos_menu = submenu([("Asociados", Asociados)])
         consultas_menu = submenu([("Totales", ConsultaTotales)])
-        entradas_menu = submenu([("Ver y Modificar", Insumos), ("Nuevo Insumo", NuevoInsumo), ("Reabastecer", Reabastecer)])
+        entradas_menu = submenu([("Ver y Modificar", Insumos), ("Nuevo Insumo", NuevoInsumo), ("Reabastecer", Reabastecer), ("Merma", Merma)])
         administrativo_menu = submenu([("Categorias Insumos", Categorias), ("Categorias Productos", CategoriasProductos)])
         usuario_menu = submenu([("Agregar", UsuarioAgregar), ("Eliminar", EliminarUsuario)])
         licencia_menu = submenu([("Nueva", NuevaLicencia)])
@@ -1967,16 +1969,27 @@ class ConsultaTotales:
                 finally:
                     conn.close()
 
+                # ********** mermas del periodo, por insumo **********
+                mermas = {}
+                for codigo, total in db_select(
+                        "SELECT `Codigo_Insumo`, SUM(`Cantidad`) FROM `mermas` WHERE `Fecha` >= %s AND `Fecha` < %s GROUP BY `Codigo_Insumo`", (fi, ff)):
+                    try:
+                        mermas[int(codigo)] = float(total or 0)
+                    except (TypeError, ValueError):
+                        pass
+
                 for insumo in insumos:
                     cant_entro = entradas.get(insumo["codigo"], 0)
                     cant_salio = insumos_usados.get(insumo["codigo"], 0)
-                    # cant final real - entro + salio  = cant inicial
+                    cant_merma = mermas.get(insumo["codigo"], 0)
+                    # cant final real - entro + salio + merma = cant inicial
                     insumo["cant_entro"] = cant_entro
                     insumo["cant_salio"] = cant_salio
-                    insumo["cant_inicial"] = insumo["cant_final"] - cant_entro + cant_salio
+                    insumo["cant_merma"] = cant_merma
+                    insumo["cant_inicial"] = insumo["cant_final"] - cant_entro + cant_salio + cant_merma
 
                 # primero los que tienen movimiento, al final los que estan en cero
-                insumos.sort(key=lambda x: (x["cant_entro"] == 0 and x["cant_salio"] == 0))
+                insumos.sort(key=lambda x: (x["cant_entro"] == 0 and x["cant_salio"] == 0 and x["cant_merma"] == 0))
 
                 datos = []
                 for insumo in insumos:
@@ -1988,6 +2001,7 @@ class ConsultaTotales:
                         "Cant Inicial": insumo["cant_inicial"],
                         "Cant Entro": insumo["cant_entro"],
                         "Cant Salió": insumo["cant_salio"],
+                        "Cant Merma": insumo["cant_merma"],
                         "Cant Final": insumo["cant_final"]
                     })
 
@@ -2008,6 +2022,166 @@ class ConsultaTotales:
                 messagebox.showerror("Error", f"Hubo un problema al generar la trayectoria:\n{str(e)}")
 
         CTkButton(self, text="Trayectoria Insumos", command=trayectoria_insumos).place(x=50, y=200)
+
+
+# **********************************************************************************
+# ************************************* Merma **************************************
+# **********************************************************************************
+
+class Merma:
+    def __init__(self):
+        self = crear_ventana("Merma", "Merma", 1000, 600)
+        poner_fondo(self, "fondo4.jpg", 1000, 600)
+
+        # ---------- Control de fechas ----------
+        CTkLabel(self, text="---------- Control de fechas ----------").place(x=50, y=50)
+
+        hoy = fecha_actual.strftime("%Y-%m-%d")
+        manana = (fecha_actual + timedelta(days=1)).strftime("%Y-%m-%d")
+
+        texto_fecha_inicial = CTkEntry(self, placeholder_text="Fecha inicial ...")
+        texto_fecha_inicial.place(x=50, y=90)
+        texto_fecha_inicial.insert(0, hoy)
+        CTkButton(self, text="...", command=lambda: abrir_calendario(texto_fecha_inicial, lambda: llenar_tabla()),
+                  width=27, height=27).place(x=200, y=90)
+
+        texto_fecha_final = CTkEntry(self, placeholder_text="Fecha final ...")
+        texto_fecha_final.place(x=50, y=130)
+        texto_fecha_final.insert(0, manana)
+        CTkButton(self, text="...", command=lambda: abrir_calendario(texto_fecha_final, lambda: llenar_tabla()),
+                  width=27, height=27).place(x=200, y=130)
+
+        # ---------- Tabla ----------
+        tabla = crear_tabla(self, ("Fecha", "Codigo", "Nombre", "Cantidad", "U/M"),
+                            (100, 75, 200, 100, 100), 300, 90, 11, solo_headings=True, texto0="Id")
+
+        def llenar_tabla(event=None):
+            fi = texto_fecha_inicial.get().strip()
+            ff = texto_fecha_final.get().strip()
+            if not fecha_valida(fi) or not fecha_valida(ff):
+                return
+            try:
+                tabla.delete(*tabla.get_children())
+                filas = db_select(
+                    "SELECT `Id`, `Fecha`, `Codigo_Insumo`, `Nombre_Insumo`, ROUND(`Cantidad`, 4), `Unidad_Medida` "
+                    "FROM `mermas` WHERE `Fecha` >= %s AND `Fecha` < %s ORDER BY `Fecha` DESC",
+                    (fi, ff))
+                for fila in filas:
+                    tabla.insert("", END, text=fila[0], values=fila[1:])
+            except Exception:
+                messagebox.showerror("Error", "No se pudo actualizar la tabla")
+
+        # al escribir en las fechas, actualizar automaticamente
+        texto_fecha_inicial.bind("<KeyRelease>", llenar_tabla)
+        texto_fecha_final.bind("<KeyRelease>", llenar_tabla)
+
+        llenar_tabla()
+
+        # ---------- Agregar Merma ----------
+        def agregar_merma():
+            temp = crear_ventana("MermaPopup", "Agregar Merma", 700, 500)
+            poner_fondo(temp, "fondo4.jpg", 700, 500)
+
+            # buscador y tabla de insumos para escoger
+            buscador = CTkEntry(temp, placeholder_text="Buscar insumo por nombre ...")
+            buscador.place(x=50, y=30)
+
+            tabla_ins = crear_tabla(temp, ("Nombre", "Costo", "Cantidad", "U/M", "Categoria"),
+                                    (200, 100, 100, 100, 150), 50, 70, 8, solo_headings=True, texto0="Codigo", ancho0=75)
+
+            def llenar_ins(event=None):
+                tabla_ins.delete(*tabla_ins.get_children())
+                filas = db_select(
+                    "SELECT `Codigo`, `Nombre`, ROUND(`Costo`, 4), ROUND(`Cantidad`, 4), `U/M`, `Categoria` FROM insumos "
+                    "WHERE `Nombre` LIKE %s;",
+                    (f"%{buscador.get()}%",))
+                for fila in filas:
+                    tabla_ins.insert("", END, text=fila[0], values=fila[1:])
+
+            buscador.bind("<KeyRelease>", llenar_ins)
+            llenar_ins()
+
+            # campos de la merma
+            CTkLabel(temp, text="Codigo:").place(x=50, y=360)
+            texto_codigo = CTkEntry(temp, width=100)
+            texto_codigo.place(x=110, y=360)
+
+            CTkLabel(temp, text="Nombre:").place(x=230, y=360)
+            texto_nombre = CTkEntry(temp, width=200)
+            texto_nombre.place(x=290, y=360)
+
+            CTkLabel(temp, text="Cantidad:").place(x=50, y=400)
+            texto_cantidad = CTkEntry(temp, width=100)
+            texto_cantidad.place(x=120, y=400)
+
+            CTkLabel(temp, text="U/M:").place(x=230, y=400)
+            texto_um = CTkEntry(temp, width=100)
+            texto_um.place(x=280, y=400)
+
+            CTkLabel(temp, text="Fecha:").place(x=400, y=400)
+            texto_fecha = CTkEntry(temp, placeholder_text="Fecha ...", width=100)
+            texto_fecha.place(x=450, y=400)
+            texto_fecha.bind("<ButtonRelease-1>", lambda e: abrir_calendario(texto_fecha))
+
+            # doble click en la tabla: llena codigo, nombre y um
+            def escoger_insumo(event):
+                seleccion = tabla_ins.selection()
+                if not seleccion:
+                    return
+                codigo = tabla_ins.item(seleccion[0], "text")
+                nombre = tabla_ins.item(seleccion[0], "values")[0]
+                um = tabla_ins.item(seleccion[0], "values")[3]
+                texto_codigo.delete(0, END)
+                texto_codigo.insert(0, codigo)
+                texto_nombre.delete(0, END)
+                texto_nombre.insert(0, nombre)
+                texto_um.delete(0, END)
+                texto_um.insert(0, um)
+
+            tabla_ins.bind("<Double-1>", escoger_insumo)
+
+            def guardar_merma():
+                fecha = texto_fecha.get().strip()
+                if not fecha_valida(fecha):
+                    messagebox.showerror("Error", "Selecciona una fecha valida")
+                    return
+                codigo_txt = texto_codigo.get().strip()
+                nombre = texto_nombre.get().strip()
+                if codigo_txt == "" or nombre == "":
+                    messagebox.showerror("Error", "Escoge un insumo de la tabla")
+                    return
+                try:
+                    codigo_ins = a_entero(codigo_txt)
+                    cantidad = a_decimal(texto_cantidad.get())
+                except ValueError:
+                    messagebox.showerror("Error", "El codigo y la cantidad deben ser numeros")
+                    return
+                if cantidad <= 0:
+                    messagebox.showerror("Error", "La cantidad debe ser mayor que cero")
+                    return
+
+                um = texto_um.get().strip()
+                if not messagebox.askokcancel("Confirmar", f"Vas a registrar una merma de {cantidad} {nombre}"):
+                    return
+
+                try:
+                    fila = db_select("SELECT MAX(Id) FROM `mermas`;")
+                    maximo = fila[0][0]
+                    id_merma = 1 if maximo is None else maximo + 1
+                    db_exec(
+                        "INSERT INTO `mermas`(`Id`, `Fecha`, `Codigo_Insumo`, `Nombre_Insumo`, `Cantidad`, `Unidad_Medida`) "
+                        "VALUES (%s, %s, %s, %s, %s, %s)",
+                        (id_merma, fecha, codigo_ins, nombre, cantidad, um))
+                except Exception:
+                    messagebox.showerror("Error", "No se pudo guardar la merma")
+                    return
+
+                temp.destroy()
+                llenar_tabla()
+
+            CTkButton(temp, text="Guardar Merma", command=guardar_merma, width=200, height=40).place(x=450, y=440)
+
+        CTkButton(self, text="Agregar Merma", command=agregar_merma, width=200, height=40).place(x=50, y=500)
 
 
 if __name__ == "__main__":
