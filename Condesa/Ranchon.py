@@ -2164,17 +2164,37 @@ class Merma:
                 if not messagebox.askokcancel("Confirmar", f"Vas a registrar una merma de {cantidad} {nombre}"):
                     return
 
+                # la merma y el descuento del almacen se guardan juntos o no se guarda nada
+                conn = conectar()
                 try:
-                    fila = db_select("SELECT MAX(Id) FROM `mermas`;")
-                    maximo = fila[0][0]
+                    cursor = conn.cursor()
+                    cursor.execute("SELECT `Cantidad` FROM `insumos` WHERE `Codigo` = %s", (codigo_ins,))
+                    fila = cursor.fetchone()
+                    if fila is None:
+                        messagebox.showerror("Error", "El insumo ya no existe")
+                        return
+                    if float(fila[0]) < cantidad - 1e-6:
+                        messagebox.showerror("Error", "No hay suficientes insumos en almacen para esa merma")
+                        return
+
+                    cursor.execute("UPDATE `insumos` SET `Cantidad` = `Cantidad` - %s WHERE `Codigo` = %s",
+                                   (cantidad, codigo_ins))
+
+                    cursor.execute("SELECT MAX(Id) FROM `mermas`;")
+                    maximo = cursor.fetchone()[0]
                     id_merma = 1 if maximo is None else maximo + 1
-                    db_exec(
+
+                    cursor.execute(
                         "INSERT INTO `mermas`(`Id`, `Fecha`, `Codigo_Insumo`, `Nombre_Insumo`, `Cantidad`, `Unidad_Medida`) "
                         "VALUES (%s, %s, %s, %s, %s, %s)",
                         (id_merma, fecha, codigo_ins, nombre, cantidad, um))
+                    conn.commit()
                 except Exception:
+                    conn.rollback()
                     messagebox.showerror("Error", "No se pudo guardar la merma")
                     return
+                finally:
+                    conn.close()
 
                 temp.destroy()
                 llenar_tabla()
