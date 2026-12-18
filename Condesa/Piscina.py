@@ -2077,6 +2077,41 @@ class Merma:
 
         llenar_tabla()
 
+        # ---------- Eliminar merma (doble click) ----------
+        def eliminar_merma(event):
+            seleccion = tabla.selection()
+            if not seleccion:
+                return
+            id_merma = tabla.item(seleccion[0], "text")
+            valores = tabla.item(seleccion[0], "values")
+            # valores: (Fecha, Codigo_Insumo, Nombre_Insumo, Cantidad, Unidad_Medida)
+            codigo_insumo = valores[1]
+            nombre_insumo = valores[2]
+            cantidad = float(valores[3])
+
+            if not messagebox.askokcancel(
+                    "Confirmar",
+                    f"Se va a eliminar la merma de {cantidad} {nombre_insumo} y se devolvera al almacen"):
+                return
+
+            conn = conectar()
+            try:
+                cursor = conn.cursor()
+                cursor.execute("UPDATE `insumos` SET `Cantidad` = `Cantidad` + %s WHERE `Codigo` = %s",
+                               (cantidad, codigo_insumo))
+                cursor.execute("DELETE FROM `mermas` WHERE `Id` = %s", (id_merma,))
+                conn.commit()
+            except Exception:
+                conn.rollback()
+                messagebox.showerror("Error", "No se pudo eliminar la merma")
+                return
+            finally:
+                conn.close()
+
+            llenar_tabla()
+
+        tabla.bind("<Double-1>", eliminar_merma)
+
         # ---------- Agregar Merma ----------
         def agregar_merma():
             temp = crear_ventana("MermaPopup", "Agregar Merma", 700, 500)
